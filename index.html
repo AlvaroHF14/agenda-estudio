@@ -357,9 +357,9 @@ const avg=l=>{const w=l.reduce((a,g)=>a+(+g.weight||1),0);return l.reduce((a,g)=
 function vGr(){
   const groups=[...S.subjects,{id:'',name:'Sin asignatura',color:'#7a7a7a'}].map(s=>({s,l:S.grades.filter(g=>g.subject===s.id).sort((a,b)=>b.date.localeCompare(a.date))})).filter(x=>x.l.length);
   const gen=groups.length?avg(groups.map(x=>({grade:avg(x.l)}))):null;
-  const pt=S.tasks.filter(t=>!S.grades.some(g=>g.task===t.id)).sort(byDate);
-  const pendHtml=pt.length?`<section class="card panel" style="margin-top:0;margin-bottom:14px"><h2>Por calificar</h2><p class="hint" style="margin:-4px 0 6px">Tus exámenes y tareas aparecen aquí solos. Complétalos para poder añadir la nota.</p>${pt.map(t=>`<div class="item" style="--c:${colorOf(t)}"><button class="check ${t.done?'on':''}" data-act="toggle" data-id="${t.id}" aria-label="Marcar como completada">✓</button><div class="t"><b>${esc(t.title)}</b><span>${esc(nameOf(t))}${t.date?' · '+fmt(t.date):''}</span></div><span class="tag ${t.type}">${TIPOS[t.type]}</span>${t.done?`<button class="btn sm pri" data-act="gradetask" data-id="${t.id}">Añadir nota</button>`:'<span class="tag">Sin completar</span>'}</div>`).join('')}</section>`:'';
-  return`<div class="top"><h1>Notas ${gen!==null?`<small>media ${num(gen)}</small>`:''}</h1><button class="btn pri" data-act="newgr">Añadir nota</button></div>${pendHtml}
+  const pt=S.tasks.filter(t=>(t.type==='examen'||t.type==='entrega')&&!S.grades.some(g=>g.task===t.id)).sort(byDate);
+  const pendHtml=pt.length?`<section class="card panel" style="margin-top:0;margin-bottom:14px"><h2>Por calificar</h2><p class="hint" style="margin:-4px 0 6px">Tus exámenes y entregas aparecen aquí solos. Complétalos para poder añadir la nota.</p>${pt.map(t=>`<div class="item" style="--c:${colorOf(t)}"><button class="check ${t.done?'on':''}" data-act="toggle" data-id="${t.id}" aria-label="Marcar como completada">✓</button><div class="t"><b>${esc(t.title)}</b><span>${esc(nameOf(t))}${t.date?' · '+fmt(t.date):''}</span></div><span class="tag ${t.type}">${TIPOS[t.type]}</span>${t.done?`<button class="btn sm pri" data-act="gradetask" data-id="${t.id}">Añadir nota</button>`:'<span class="tag">Sin completar</span>'}</div>`).join('')}</section>`:'';
+  return`<div class="top"><h1>Notas ${gen!==null?`<small>media ${num(gen)}</small>`:''}</h1><div class="row"><button class="btn" data-act="gtask">Nota de una tarea</button><button class="btn pri" data-act="newgr">Añadir nota</button></div></div>${pendHtml}
   ${groups.length?groups.map(({s,l})=>`<section class="card panel" style="margin-top:0;margin-bottom:14px"><div class="sh"><i class="dot" style="--c:${s.color}"></i><h2>${esc(s.name)}</h2><span class="gr">${num(avg(l))}</span></div>
   ${l.map(g=>`<div class="item"><button class="t" data-act="grdit" data-id="${g.id}"><b>${esc(g.title)}</b><span>${fmt(g.date)}${g.weight?' · peso '+num(g.weight)+'%':''}</span></button><span class="tag">${g.kind==='examen'?'Examen':'Trabajo'}</span><span class="gr">${num(g.grade)}</span></div>`).join('')}</section>`).join('')
   :'<section class="card panel" style="margin-top:0"><div class="empty">Aún no has registrado notas. Añade la de un examen o un trabajo para ver tu media.</div></section>'}
@@ -780,6 +780,11 @@ async function accDo(a,el){
 }
 window.APP={json:()=>JSON.stringify(S),empty:()=>!['subjects','tasks','goals','grades','sessions','maps','notes'].some(k=>S[k].length),load:txt=>{S=norm(JSON.parse(txt));syncAll();save()},reset:()=>{S=norm({subjects:[],tasks:[],goals:[],grades:[],quotes:[]});save()},ui:()=>render(),toast:m=>toast(m),ask:()=>openChoose()};
 
+function openPickTask(){
+  const l=S.tasks.filter(t=>t.type!=='examen'&&t.type!=='entrega'&&!S.grades.some(g=>g.task===t.id)).sort(byDate);
+  modal('pickt','pickt','','Nota de una tarea',l.length?`<label class="l">Elige la tarea</label><select name="task">${l.map(t=>`<option value="${t.id}">${esc(t.title)} · ${esc(nameOf(t))}${t.date?' · '+fmt(t.date):''}</option>`).join('')}</select><p class="hint">Se abrirá el formulario de la nota con sus datos ya rellenos.</p>`:'<div class="empty">No tienes tareas sin nota. Para otra cosa, usa «Añadir nota».</div>',false);
+}
+
 function vSubj(){
 
   return`<div class="top"><h1>Asignaturas</h1></div>
@@ -794,7 +799,7 @@ const subSel=v=>`<select name="subject">${S.subjects.map(s=>`<option value="${s.
 const seg=(name,opts,cur,cls='')=>`<div class="seg ${cls}">${opts.map(([k,v])=>`<label><input type="radio" name="${name}" value="${k}" ${cur===k?'checked':''}><span>${v}</span></label>`).join('')}</div>`;
 function modal(form,kind,id,title,body,ed){
   $modal.innerHTML=`<div class="ov" data-act="close"><form class="card modal" data-act="stop" data-form="${form}" data-id="${id||''}"><h2>${title}</h2>${body}
-  <div class="acts">${ed?`<button type="button" class="btn danger" data-act="del" data-k="${kind}">Eliminar</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${ed?'Guardar cambios':({plan:'Crear plan',imp:'Importar',link:'Insertar',tbl:'Insertar',dur:'Guardar',acc:'Entrar',accinfo:'Cerrar',choose:'Usar los de mi cuenta',hrow:'Guardar',hcell:'Guardar'}[kind]||'Añadir')}</button></div></form></div>`;
+  <div class="acts">${ed?`<button type="button" class="btn danger" data-act="del" data-k="${kind}">Eliminar</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${ed?'Guardar cambios':({plan:'Crear plan',imp:'Importar',link:'Insertar',tbl:'Insertar',dur:'Guardar',pickt:'Continuar',acc:'Entrar',accinfo:'Cerrar',choose:'Usar los de mi cuenta',hrow:'Guardar',hcell:'Guardar'}[kind]||'Añadir')}</button></div></form></div>`;
 }
 function openTask(t,date,type){
   const ed=!!t;t=t||{title:'',subject:'',type:type||'tarea',date:date===undefined?TODAY:date,time:'',to:''};
@@ -839,6 +844,7 @@ document.addEventListener('click',e=>{
   else if(a==='gedit'){openGoal(find('goals',id));return}
   else if(a==='ghalf'){openGoal(find('goals',id),'half');return}
   else if(a==='glate'){openGoal(find('goals',id),'late');return}
+  else if(a==='gtask'){openPickTask();return}
   else if(a==='newgr'){openGrade();return}
   else if(a==='gradetask'){openGrade(null,find('tasks',id));return}
   else if(a==='grdit'){openGrade(find('grades',id));return}
@@ -947,6 +953,7 @@ document.addEventListener('submit',e=>{
   else if(kind==='choose'){closeModal();window.FB.useCloud()}
   else if(kind==='hrow'){const o={from:d.from,to:d.to,brk:!!d.brk,label:(d.label||'').trim()};if(fid)Object.assign(S.hor.rows.find(x=>x.id===fid),o);else S.hor.rows.push({id:uid(),...o});closeModal()}
   else if(kind==='hcell'){if(d.sub)S.hor.cells[fid]=d.sub;else delete S.hor.cells[fid];closeModal()}
+  else if(kind==='pickt'){const t=find('tasks',d.task);closeModal();if(t)openGrade(null,t);return}
   else if(kind==='dur'){const g=find('goals',fid);if(g){S.sessions=S.sessions.filter(x=>!(x.auto&&x.goal===g.id));S.sessions.push({id:uid(),title:g.title,subject:g.subject,min:Math.max(1,+d.min||1),date:TODAY,rating:0,note:'',goal:g.id,pomo:0,auto:1})}closeModal()}
   else if(kind==='imp'){S=norm(ui.imp);ui.imp=null;S.cfg.lv=S.cfg.lv||'normal';syncAll();closeModal()}
   else if(kind==='plan'){
